@@ -167,6 +167,67 @@ grid on; xlim([-2 2]); ylim([-80 5]);
 xlabel('f / (1/T)'); ylabel('Normalized PSD, dB');
 title(sprintf('PLFRAME spectrum after RRC, beta = %.2f', beta));
 
+% 1 задание(4лаб)
+EsN0dB_ch = 10;
+N0_ch     = Es / (10^(EsN0dB_ch/10));
+
+x_tx = upfirdn(plFrame(:), rrc, sps, 1);
+
+x_rx = apply_sto_cfo_awgn(x_tx, sto_n0, cfo_eps, sps, N0_ch);
+
+y_mf = upfirdn(x_rx, rrc, 1, 1);
+
+n_ref = span * sps;
+fprintf('\n===== ЛР4, ЗАДАЧА 1: STO + CFO =====\n');
+fprintf('STO = %d отсчётов (%.2f символа), CFO: eps = %.3f (Δf = eps*Rs)\n', ...
+    sto_n0, sto_n0/sps, cfo_eps);
+fprintf('Первый символ PLFRAME при STO = 0: отсчёт %d, с учётом STO: %d (с нуля)\n', ...
+    n_ref, n_ref + sto_n0);
+
+nSym = length(plFrame);
+idx_ideal = (n_ref + sto_n0) + (0:nSym-1) * sps + 1;
+y_ideal = y_mf(idx_ideal);
+
+y_clean = upfirdn(apply_sto_cfo_awgn(x_tx, 0, 0, sps, 0), rrc, 1, 1);
+y_clean = y_clean(n_ref + (0:nSym-1) * sps + 1);
+y_cfo   = upfirdn(apply_sto_cfo_awgn(x_tx, sto_n0, cfo_eps, sps, 0), rrc, 1, 1);
+y_cfo   = y_cfo(idx_ideal);
+
+figure('Name','ЛР4: влияние STO и CFO', 'Position',[100 100 1200 400]);
+subplot(1,3,1);
+plot(real(y_clean), imag(y_clean), 'b.', 'MarkerSize', 6);
+grid on; axis equal; xlim([-1.5 1.5]); ylim([-1.5 1.5]);
+xlabel('I'); ylabel('Q'); title('Без расстроек (без шума)');
+subplot(1,3,2);
+plot(real(y_cfo), imag(y_cfo), 'r.', 'MarkerSize', 6);
+grid on; axis equal; xlim([-1.5 1.5]); ylim([-1.5 1.5]);
+xlabel('I'); ylabel('Q');
+title(sprintf('STO = %d отсч., \\epsilon = %.2f (без шума)', sto_n0, cfo_eps));
+subplot(1,3,3);
+plot(real(y_ideal), imag(y_ideal), 'k.', 'MarkerSize', 4);
+grid on; axis equal; xlim([-1.5 1.5]); ylim([-1.5 1.5]);
+xlabel('I'); ylabel('Q');
+title(sprintf('STO + CFO + АБГШ, Es/N0 = %d дБ', EsN0dB_ch));
+
+function y = apply_sto_cfo_awgn(x, n0, epsilon, sps, N0)
+    x = x(:);
+    if n0 ~= round(n0) || n0 < 0
+        error('apply_sto_cfo_awgn: n0 должно быть целым неотрицательным числом отсчётов.');
+    end
+
+    x_sto = [zeros(n0, 1); x];
+
+    n = (0:length(x_sto)-1).';
+    x_cfo = x_sto .* exp(1j * 2 * pi * epsilon * n / sps);
+
+    if N0 > 0
+        noise = sqrt(N0/2) * (randn(size(x_cfo)) + 1j * randn(size(x_cfo)));
+        y = x_cfo + noise;
+    else
+        y = x_cfo;
+    end
+end
+
 function c = gf2_conv_local(a, b)
     a = double(a); b = double(b);
     c = zeros(1, length(a)+length(b)-1);
