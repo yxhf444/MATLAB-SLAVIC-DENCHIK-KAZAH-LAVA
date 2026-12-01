@@ -1,9 +1,10 @@
 clear; clc; close all;
 
+%% ===== Параметры команды 1 =====
 R_ldpc   = 1/2;
 N_ldpc   = 64800;
 K_bch    = 32208;
-N_bch    = K_bch + 192;
+N_bch    = K_bch + 192;      % 192 бита BCH-чётности
 MODCOD   = 4;
 MOD_TYPE = 'QPSK';
 HAS_PILOTS = true;
@@ -15,6 +16,7 @@ num_pkts_in_frame = floor((K_bch - 80) / 1504);
 
 rng(1);
 
+%% ===== Передатчик =====
 src = ClassSource();
 mpegBits = src.generateData();
 
@@ -167,14 +169,14 @@ grid on; xlim([-2 2]); ylim([-80 5]);
 xlabel('f / (1/T)'); ylabel('Normalized PSD, dB');
 title(sprintf('PLFRAME spectrum after RRC, beta = %.2f', beta));
 
-% 1 задание(4лаб)
+%% ===== ЛР4, Задача 1: STO + CFO (демонстрация) =====
 EsN0dB_ch = 10;
 N0_ch     = Es / (10^(EsN0dB_ch/10));
+sto_n0    = 3;
+cfo_eps   = 0.02;
 
 x_tx = upfirdn(plFrame(:), rrc, sps, 1);
-
 x_rx = apply_sto_cfo_awgn(x_tx, sto_n0, cfo_eps, sps, N0_ch);
-
 y_mf = upfirdn(x_rx, rrc, 1, 1);
 
 n_ref = span * sps;
@@ -209,6 +211,11 @@ grid on; axis equal; xlim([-1.5 1.5]); ylim([-1.5 1.5]);
 xlabel('I'); ylabel('Q');
 title(sprintf('STO + CFO + АБГШ, Es/N0 = %d дБ', EsN0dB_ch));
 
+%% ===== ЛР4, Задача 2: STO + CFO -> FER без синхронизации =====
+task2 = ClassSyncTask2();
+task2.run(true);   % true = построить график FER
+
+%% ===== Локальные функции =====
 function y = apply_sto_cfo_awgn(x, n0, epsilon, sps, N0)
     x = x(:);
     if n0 ~= round(n0) || n0 < 0
@@ -221,7 +228,7 @@ function y = apply_sto_cfo_awgn(x, n0, epsilon, sps, N0)
     x_cfo = x_sto .* exp(1j * 2 * pi * epsilon * n / sps);
 
     if N0 > 0
-        noise = sqrt(N0/2) * (randn(size(x_cfo)) + 1j * randn(size(x_cfo)));
+        noise = sqrt(N0/2) * (randn(size(x_cfo)) + 1j*randn(size(x_cfo)));
         y = x_cfo + noise;
     else
         y = x_cfo;
