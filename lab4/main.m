@@ -212,8 +212,17 @@ xlabel('I'); ylabel('Q');
 title(sprintf('STO + CFO + АБГШ, Es/N0 = %d дБ', EsN0dB_ch));
 
 %% ===== ЛР4, Задача 2: STO + CFO -> FER без синхронизации =====
-task2 = ClassSyncTask2();
-task2.run(true);   % true = построить график FER
+%task2 = ClassSyncTask2();
+%task2.run(true);   % true = построить график FER
+%% ===== ЛР4, Задача 3: синхронизация STO+CFO =====
+task3 = ClassSyncTask3();
+task3.Scenarios = {
+    'STO = 3 + eps = +0.01',  3, +0.01;
+    'STO = 3 + eps = +0.02',  3, +0.02;
+    'STO = 7 + eps = -0.01',  7, -0.01;
+    'STO = 7 + eps = -0.02',  7, -0.02
+};
+task3.run(true);   % true = построить график FER
 
 %% ===== Локальные функции =====
 function y = apply_sto_cfo_awgn(x, n0, epsilon, sps, N0)

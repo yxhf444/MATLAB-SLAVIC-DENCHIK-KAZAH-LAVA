@@ -53,14 +53,23 @@ classdef ClassReceiver < handle
             il = ClassBitInterleaver();
             llr = il.StepRx(llr);
 
+            llr = llr(:); % делаем столбцом
+            
+            % Если не хватает бит (например, из-за пилотов или обрезки)
+            if length(llr) < N_ldpc
+                llr = [llr; zeros(N_ldpc - length(llr), 1)];
+            elseif length(llr) > N_ldpc
+                llr = llr(1:N_ldpc);
+            end
+
             H = dvbs2ldpc(1/2);
-            if exist('ldpcDecoderConfig', 'file') || exist('ldpcDecoderConfig', 'builtin')
+            if exist('ldpcDecoderConfig','file') || exist('ldpcDecoderConfig','builtin')
                 cfg = ldpcDecoderConfig(H);
-                [fecBits, iter] = ldpcDecode(llr(:), cfg, 50);
+                [fecBits, iter] = ldpcDecode(llr, cfg, 50); % убрали llr(:), так как уже столбец
                 fecBits = fecBits(:).';
             else
                 ldpcDec = comm.LDPCDecoder(H, 'MaximumIterationCount', 50);
-                fecBits = step(ldpcDec, llr(:)).';
+                fecBits = step(ldpcDec, llr);
                 iter = 50;
             end
             info.ldpcIters = iter;
