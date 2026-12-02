@@ -131,29 +131,21 @@ classdef ClassSyncTask3 < handle
                     for t = 1:obj.NFrames
                         x_ch = obj.apply_sto_cfo_awgn(obj.XTx, sto_n0, cfo_eps, obj.Sps, N0);
                         y_mf = upfirdn(x_ch, obj.Rrc, 1, 1);
-
+          
                         [nHat, epsHat] = sync.coarseSTOCFO(y_mf, obj.Sps, obj.Span, refSOF);
 
                         frameLen = numel(obj.PlFrame);
-                        [~, yComp] = sync.compensate(y_mf, nHat, 0, obj.Sps, frameLen, obj.Span);
-                        idxPil = nHat + 1 + obj.Span*obj.Sps + (0:frameLen-1)*obj.Sps;
-                        idxPil = idxPil(idxPil >= 1 & idxPil <= numel(yComp));
-                        symsForPilots = yComp(idxPil);
+                        
+                        [rxSymNoCfo, ~] = sync.compensate(y_mf, nHat, 0, obj.Sps, frameLen, obj.Span);
 
-                        [epsRes, phaseRes] = sync.refineCfoPhaseByPilots(symsForPilots, epsHat, 0);
+                        [epsRes, phaseRes] = sync.refineCfoPhaseByPilots(rxSymNoCfo, epsHat, 0);
                         epsFine = epsHat + epsRes;
 
-                        N0est = sync.estimateNoiseVarByPilots(symsForPilots, epsRes, phaseRes);
-
                         rxSym = sync.compensate(y_mf, nHat, epsFine, obj.Sps, frameLen, obj.Span);
-                        rxSym = rxSym .* exp(-1j*phaseRes);
+                        rxSym = rxSym .* exp(-1j*phaseRes); % Убираем остаточную фазу
 
+                        N0use = N0; 
                         rx = ClassReceiver();
-                        if isempty(N0est) || N0est <= 0
-                            N0use = N0;
-                        else
-                            N0use = N0est;
-                        end
                         [recBits, ~, ~] = rx.process(rxSym, obj.MODCOD, ...
                             obj.HAS_PILOTS, obj.N_ldpc, obj.K_bch, N0use);
 
@@ -161,7 +153,6 @@ classdef ClassSyncTask3 < handle
                             nErr = nErr + 1;
                         end
                     end
-                    obj.FER(s, k) = nErr / obj.NFrames;
                 end
                 fprintf('%-25s -> FER: %s\n', label, mat2str(obj.FER(s,:), 3));
             end
